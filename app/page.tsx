@@ -212,7 +212,14 @@ export default function HomePage() {
     return "pending";
   };
 
-  const downloadName = (title || "chapter").replace(/[^a-z0-9\u0600-\u06FF_-]/gi, "_");
+  // Prefer the frontmatter title of the actual markdown over the Step-2
+  // placeholder, so downloaded files carry the chapter's real name.
+  const fmTitle = markdown
+    .match(/^---\n([\s\S]*?)\n---/m)?.[1]
+    ?.match(/^title:\s*(.+)$/m)?.[1]
+    ?.trim()
+    ?.replace(/^["']|["']$/g, "");
+  const downloadName = (fmTitle || title || "chapter").replace(/[^\p{L}\p{N}\s_-]/gu, "_").trim() || "washi";
 
   return (
     <>

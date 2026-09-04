@@ -24,6 +24,7 @@
 
 import React from "react";
 import type { ChapterAST, AstNode } from "./schemas";
+import { norm } from "./formula-svg";
 
 // ---------------------------------------------------------------------------
 // Palette — washi editorial tokens
@@ -57,6 +58,13 @@ const toArabicDigits = (n: number | string) =>
     .split("")
     .map((d) => (/\d/.test(d) ? AR_DIGITS[Number(d)] : d))
     .join("");
+
+/** Body-text digit unification: Arabic-Indic numerals inside Arabic prose.
+ *  Skips digits glued to Latin words (HTML5, T9) and never applies to LTR
+ *  islands (formulas, source lines, code) which keep Western digits. */
+let arBodyMode = false;
+const arabicize = (s: string): string =>
+  arBodyMode ? s.replace(/(?<![A-Za-z])\d+(?![A-Za-z])/g, (d) => toArabicDigits(d)) : s;
 
 /** Subject slug -> Arabic display name (small catalog, falls back to slug). */
 const SUBJECT_AR: Record<string, string> = {
@@ -161,7 +169,7 @@ const Para: React.FC<{ children: React.ReactNode }> = ({ children }) => (
       textAlignLast: "right",
     } as React.CSSProperties}
   >
-    {children}
+    {typeof children === "string" ? arabicize(children) : children}
   </p>
 );
 
@@ -291,7 +299,7 @@ const DefinitionCard: React.FC<{ term: string; definition: string; source?: stri
         </span>
       </div>
       <div style={{ fontSize: 13, lineHeight: 2, color: palette.ink2 } as React.CSSProperties}>
-        {definition}
+        {arabicize(definition)}
       </div>
       {source && (
         <div
@@ -374,7 +382,7 @@ const CalloutBox: React.FC<{ variant: string; content: string; source?: string }
               } as React.CSSProperties}
             />
           )}
-          <span style={{ flex: 1 } as React.CSSProperties}>{line}</span>
+          <span style={{ flex: 1 } as React.CSSProperties}>{arabicize(line)}</span>
         </div>
       ))}
       {source && (
@@ -549,11 +557,11 @@ const ComparisonTable: React.FC<{
                     padding: "9px 13px",
                     borderBottom: "1px solid #EEECE8",
                     background: ri % 2 === 0 ? "#FFFFFF" : "#FAF9F6",
-                    lineHeight: 1.85,
-                  } as React.CSSProperties}
-                >
-                  {cell}
-                </td>
+                  lineHeight: 1.85,
+                } as React.CSSProperties}
+              >
+                {arabicize(cell)}
+              </td>
               ))}
             </tr>
           ))}
@@ -617,11 +625,16 @@ function latexToSpans(latex: string): React.ReactNode[] {
   return out;
 }
 
-const FormulaCard: React.FC<{ latex: string; caption?: string; source?: string }> = ({
-  latex,
-  caption,
-  source,
-}) =>
+/** Registered MathJax SVG art for formulas, keyed by normalized LaTeX.
+ *  Formulas absent from the map fall back to the LaTeX-lite text card. */
+export type FormulaArtMap = Map<string, { src: string; width: number; height: number }>;
+
+const FormulaCard: React.FC<{
+  latex: string;
+  caption?: string;
+  source?: string;
+  art?: { src: string; width: number; height: number };
+}> = ({ latex, caption, source, art }) =>
   KT(
     <div
       style={{
@@ -636,19 +649,39 @@ const FormulaCard: React.FC<{ latex: string; caption?: string; source?: string }
       <div style={{ marginBottom: 10 } as React.CSSProperties}>
         <Chip label="معادلة" colors={["#0D9488", "#115E59"]} />
       </div>
-      <div
-        style={{
-          fontFamily: FONT_MONO,
-          fontSize: 13.5,
-          lineHeight: 1.9,
-          color: palette.ink,
-          direction: "ltr",
-          textAlign: "center",
-          whiteSpace: "pre-wrap",
-        } as React.CSSProperties}
-      >
-        {latexToSpans(latex.trim())}
-      </div>
+      {art ? (
+        // MathJax SVG — real typeset math as vector paths via resvg.
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            direction: "ltr",
+            padding: "2px 0 4px 0",
+          } as React.CSSProperties}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={art.src}
+            width={art.width}
+            height={art.height}
+            style={{ width: art.width, height: art.height } as React.CSSProperties}
+          />
+        </div>
+      ) : (
+        <div
+          style={{
+            fontFamily: FONT_MONO,
+            fontSize: 13.5,
+            lineHeight: 1.9,
+            color: palette.ink,
+            direction: "ltr",
+            textAlign: "center",
+            whiteSpace: "pre-wrap",
+          } as React.CSSProperties}
+        >
+          {latexToSpans(latex.trim())}
+        </div>
+      )}
       {caption && (
         <div
           style={{
@@ -823,7 +856,7 @@ const ListBlock: React.FC<{ items: string[]; ordered?: boolean; variant?: "plain
           } as React.CSSProperties}
         >
           {chip}
-          <span style={{ flex: 1 } as React.CSSProperties}>{item}</span>
+          <span style={{ flex: 1 } as React.CSSProperties}>{arabicize(item)}</span>
         </div>
       );
     })}
@@ -834,7 +867,13 @@ const ListBlock: React.FC<{ items: string[]; ordered?: boolean; variant?: "plain
 // Node dispatch (composition table: AST type -> component)
 // ---------------------------------------------------------------------------
 
-function RenderNode({ node }: { node: AstNode }) {
+function RenderNode({
+  node,
+  formulaArt,
+}: {
+  node: AstNode;
+  formulaArt?: FormulaArtMap;
+}) {
   const n = node as any;
   switch (n.type) {
     case "heading":
@@ -851,8 +890,10 @@ function RenderNode({ node }: { node: AstNode }) {
       return DefinitionCard({ term: n.term, definition: n.definition, source: n.source });
     case "callout":
       return CalloutBox({ variant: n.variant, content: n.content, source: n.source });
-    case "formula":
-      return FormulaCard({ latex: n.latex, caption: n.caption, source: n.source });
+    case "formula": {
+      const art = formulaArt?.get(norm(n.latex ?? ""));
+      return FormulaCard({ latex: n.latex, caption: n.caption, source: n.source, art });
+    }
     case "table": {
       const hasPct = n.rows?.some((r: string[]) => r.some((c: string) => isPct(c ?? "")));
       if (hasPct) {
@@ -1139,9 +1180,19 @@ function CoverSection({
 // Document root + page chrome builders (exported for render options)
 // ---------------------------------------------------------------------------
 
-export function ChapterDoc({ ast, coverHeight }: { ast: ChapterAST; coverHeight?: number }) {
+export function ChapterDoc({
+  ast,
+  coverHeight,
+  formulaArt,
+}: {
+  ast: ChapterAST;
+  coverHeight?: number;
+  formulaArt?: FormulaArtMap;
+}) {
   const { frontmatter, sections } = ast;
   const isAr = frontmatter.language === "ar";
+  // set once per render (synchronous plain-function tree build — see glueDepth)
+  arBodyMode = isAr;
 
   return (
     <div
@@ -1158,7 +1209,7 @@ export function ChapterDoc({ ast, coverHeight }: { ast: ChapterAST; coverHeight?
       {/* Sections */}
       {sections.map((sec, idx) => (
         <section key={idx}>
-          <SectionBody sec={sec} num={idx + 1} />
+          <SectionBody sec={sec} num={idx + 1} formulaArt={formulaArt} />
         </section>
       ))}
     </div>
@@ -1171,7 +1222,15 @@ export function ChapterDoc({ ast, coverHeight }: { ast: ChapterAST; coverHeight?
  *    - section h2 + first block + its sources  (no orphan section heading)
  *    - h3 + its first following block + sources (no orphan subsection)
  *    - every block + its trailing source nodes  (no stranded Source line) */
-function SectionBody({ sec, num }: { sec: ChapterAST["sections"][number]; num: number }) {
+function SectionBody({
+  sec,
+  num,
+  formulaArt,
+}: {
+  sec: ChapterAST["sections"][number];
+  num: number;
+  formulaArt?: FormulaArtMap;
+}) {
   // The parser re-emits the section's h2 as a node inside nodes[] — drop
   // those duplicates so glue binds the real first block.
   const nodes = (sec.nodes as any[]).filter(
@@ -1221,7 +1280,7 @@ function SectionBody({ sec, num }: { sec: ChapterAST["sections"][number]; num: n
         () => (
           <>
             {headingEl}
-            {RenderNode({ node: first.node })}
+            {RenderNode({ node: first.node, formulaArt })}
           </>
         ),
         first.sources,
@@ -1244,8 +1303,8 @@ function SectionBody({ sec, num }: { sec: ChapterAST["sections"][number]; num: n
           renderGlued(
             () => (
               <>
-                {RenderNode({ node })}
-                {RenderNode({ node: next.node })}
+                {RenderNode({ node, formulaArt })}
+                {RenderNode({ node: next.node, formulaArt })}
               </>
             ),
             next.sources,
@@ -1271,7 +1330,7 @@ function SectionBody({ sec, num }: { sec: ChapterAST["sections"][number]; num: n
     if (!node) {
       parts.push(<React.Fragment key={b}>{sourceSpans(blk.sources)}</React.Fragment>);
     } else {
-      parts.push(renderGlued(() => RenderNode({ node }), blk.sources, b));
+      parts.push(renderGlued(() => RenderNode({ node, formulaArt }), blk.sources, b));
     }
     b += 1;
   }

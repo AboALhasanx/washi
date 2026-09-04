@@ -12,6 +12,7 @@ import React from "react";
 import { render, measure } from "takumi-pdf";
 import { parseMarkdown } from "../lib/markdown-parser";
 import { ChapterDoc, PageFooterBand, baseCss } from "../lib/takumi-renderer";
+import { buildFormulaArt } from "../lib/formula-svg";
 
 async function loadFonts() {
   const dir = path.resolve("fonts");
@@ -58,7 +59,10 @@ async function main() {
   const bottom = Math.max(48, Math.ceil(band.height) + 20);
   const coverHeight = PAGE_H - TOP - bottom - 3;
 
-  const element = React.createElement(ChapterDoc, { ast, coverHeight });
+  const formulaArt = await buildFormulaArt(ast);
+  console.log("formula SVGs:", formulaArt.images.length);
+
+  const element = React.createElement(ChapterDoc, { ast, coverHeight, formulaArt: formulaArt.map });
 
   const t0 = Date.now();
   const pdf = await render(element, {
@@ -66,6 +70,7 @@ async function main() {
     margin: { top: TOP, bottom, left: 56, right: 56 },
     footer,
     backgroundColor: "#FFFCF8",
+    images: formulaArt.images,
     fonts,
     fontFamilies,
     css: baseCss,

@@ -12,6 +12,7 @@
   "dependencies": {
     "gray-matter": "^4.0.3",
     "katex": "^0.16.22",
+    "mathjax-full": "^3.2.1",
     "next": "^14.2.0",
     "pdf-parse": "^1.1.1",
     "pdfjs-dist": "^4.4.168",

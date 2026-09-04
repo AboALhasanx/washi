@@ -39,6 +39,7 @@ AST دلالي ──► مكونات دلالية ──► takumi-pdf ──�
 | **محرر** | تحرير Markdown مع ترقيم أسطر + قائمة تحقق حية من 8 فحوصات (الأقسام السبعة بالترتيب، frontmatter، callouts، جداول، LaTeX متوازن، عربية عند `language: ar`…) |
 | **AST** | `parseMarkdown()` حتمي (~800 سطر) + Zod schemas — مفردات محدودة من 10 أنواع عقد (heading/paragraph/callout/definition/formula/table/figure/code/list/source) |
 | **الرندر** | takumi-pdf 0.14.x: PDF متجهي، نص قابل للتحديد، عربي/bidi صحيح، جداول تعيد رأسها عبر الصفحات، bookmarks من العناوين، Tagged PDF افتراضيًا |
+| **الرياضيات** | LaTeX → MathJax SVG → مسارات متجهة داخل الـ PDF (`lib/formula-svg.ts`) مع fallback نصي |
 | **التصميم** | غلاف كامل متدرج، شارات مرقمة لأرقام الأقسام، كروت تعريف/callout بشارات ملونة، جداول برأس داكن، StatBars للنسب، كروت كود داكنة، عدادات صفحات عربية-هندية (`صفحة ٣ من ٧`) |
 
 ### سياسات الصفحات (أهم قرارات المحرك)
@@ -87,6 +88,7 @@ washi/
 │   ├── llm-summarize.ts    # الـ prompt الصارم (أصل ثمين — اقرأه)
 │   ├── markdown-parser.ts  # remark → ChapterAST حتمي + تتبع مصادر
 │   ├── schemas.ts          # Zod: frontmatter + عقد AST + جدول mapping
+│   ├── formula-svg.ts      # LaTeX → MathJax SVG (vector math للـ PDF)
 │   └── takumi-renderer.tsx # مكونات PDF الدلالية (inline styles — takumi لا يشغل Tailwind)
 ├── themes/default/         # رموز الثيم (تحريري: ورق/حبر/برتقالي محروق)
 ├── fonts/                  # خطوط متغيرة OFL ملتزمة (بناء offline-reproducible)
@@ -99,11 +101,12 @@ washi/
 
 ## القيود المعروفة والخارطة
 
-- **المعادلات:** تحويل LaTeX-lite فقط (sub/sup + رموز شائعة). الخطة: KaTeX/MathJax → SVG (takumi يرسم SVG عبر resvg).
+- **المعادلات:** ✅ **مدعومة الآن** — LaTeX → SVG حقيقي عبر `mathjax-full` (`lib/formula-svg.ts`)، تُرسم كمسارات متجهة داخل الـ PDF عبر resvg، مع سقف عرض تلقائي (438px) وfallback إلى كرت نصي LaTeX-lite عند أي فشل تحويل.
 - **الصور/الأشكال:** الاستخراج الثنائي للصور مؤجل — كروت الأشكال تعرض caption Placeholder.
 - **pdfcn:** لم يُركَّب بعد عبر shadcn registry؛ المكونات محلية مملوكة بنفس المفردات (قرار مؤقت مقصود — امتلاك الكود).
 - **ثيم واحد:** `themes/default` — قادم: Subject Themes (شبكات، قواعد بيانات…) كنسخ versioned.
 - **provider واحد للتلخيص:** OpenAI فقط رغم أن `.env.example` يعلن غيره.
+- **توحيد الأرقام:** أرقام النص العربي تُعرض عربية-هندية تلقائيًا (`arabicize` — يتجاهل الأرقام الملتصقة بالكلمات اللاتينية وجزر LTR).
 
 ## الترخيص
 

@@ -17,7 +17,8 @@ import fs from "node:fs";
 import path from "node:path";
 import React from "react";
 import { parseMarkdown } from "@/lib/markdown-parser";
-import { ChapterDoc, PageHeaderBand, PageFooterBand, baseCss } from "@/lib/takumi-renderer";
+import { ChapterDoc, PageFooterBand, baseCss } from "@/lib/takumi-renderer";
+import { buildFormulaArt } from "@/lib/formula-svg";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -95,7 +96,11 @@ export async function POST(req: NextRequest) {
         coverHeight = PAGE_H - TOP - bottom - 3;
       }
 
-      const element = React.createElement(ChapterDoc, { ast, coverHeight });
+      // Typeset every display formula to MathJax SVG (vector in the PDF);
+      // failures are simply absent and the renderer falls back to LaTeX-lite.
+      const formulaArt = await buildFormulaArt(ast);
+
+      const element = React.createElement(ChapterDoc, { ast, coverHeight, formulaArt: formulaArt.map });
 
       const t0 = Date.now();
       const pdfBytes: Uint8Array = await renderFn(element, {
@@ -105,6 +110,7 @@ export async function POST(req: NextRequest) {
         // paints the full page (margins included) — otherwise margins stay
         // white while the content area is cream
         backgroundColor: "#FFFCF8",
+        images: formulaArt.images,
         fonts: loadFonts(),
         fontFamilies: FONT_FAMILIES.map(([name]) => name),
         css: baseCss,
