@@ -143,7 +143,7 @@ const SourceNote: React.FC<{ text: string }> = ({ text }) => (
       fontFamily: FONT_MONO,
       direction: "ltr",
       textAlign: "right",
-      margin: "-2px 0 14px 0",
+      margin: "-2px 0 12px 0",
     } as React.CSSProperties}
   >
     {text}
@@ -154,9 +154,9 @@ const Para: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <p
     style={{
       fontSize: 13.5,
-      lineHeight: 2.1,
+      lineHeight: 2.0,
       color: palette.ink,
-      margin: "0 0 12px 0",
+      margin: "0 0 10px 0",
       textAlign: "start",
       textAlignLast: "right",
     } as React.CSSProperties}
@@ -181,7 +181,7 @@ const SectionHeading: React.FC<{ level: 2 | 3; num?: number; children: React.Rea
           display: "flex",
           alignItems: "center",
           gap: 12,
-          margin: "30px 0 16px 0",
+          margin: "22px 0 14px 0",
         } as React.CSSProperties}
       >
         {num !== undefined && (
@@ -230,7 +230,7 @@ const SectionHeading: React.FC<{ level: 2 | 3; num?: number; children: React.Rea
     );
   }
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 9, margin: "20px 0 10px 0" } as React.CSSProperties}>
+    <div style={{ display: "flex", alignItems: "center", gap: 9, margin: "16px 0 9px 0" } as React.CSSProperties}>
       <span
         style={{
           width: 8,
@@ -274,7 +274,7 @@ const DefinitionCard: React.FC<{ term: string; definition: string; source?: stri
         borderRight: `4px solid ${palette.accent}`,
         borderRadius: 12,
         padding: "13px 16px",
-        margin: "0 0 12px 0",
+        margin: "0 0 10px 0",
       } as React.CSSProperties}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 7 } as React.CSSProperties}>
@@ -344,11 +344,11 @@ const CalloutBox: React.FC<{ variant: string; content: string; source?: string }
         borderRight: `4px solid ${c.chip[0]}`,
         borderRadius: 12,
         padding: "13px 16px",
-        margin: "0 0 12px 0",
+        margin: "0 0 10px 0",
       } as React.CSSProperties}
     >
       <div style={{ marginBottom: lines.length > 1 ? 9 : 6 } as React.CSSProperties}>
-        <Chip label={label} colors={c.chip} />
+        <Chip label={label} colors={c.chip as [string, string]} />
       </div>
       {lines.map((line, i) => (
         <div
@@ -630,7 +630,7 @@ const FormulaCard: React.FC<{ latex: string; caption?: string; source?: string }
         borderRight: `4px solid #0F766E`,
         borderRadius: 12,
         padding: "14px 18px",
-        margin: "0 0 12px 0",
+        margin: "0 0 10px 0",
       } as React.CSSProperties}
     >
       <div style={{ marginBottom: 10 } as React.CSSProperties}>
@@ -695,7 +695,7 @@ const CodeCard: React.FC<{ code: string; language?: string; source?: string }> =
         background: "linear-gradient(160deg, #1C1917 0%, #292524 100%)",
         borderRadius: 12,
         padding: "13px 17px",
-        margin: "0 0 12px 0",
+        margin: "0 0 10px 0",
       } as React.CSSProperties}
     >
       {language && (
@@ -749,7 +749,7 @@ const ListBlock: React.FC<{ items: string[]; ordered?: boolean; variant?: "plain
   ordered,
   variant = "plain",
 }) => (
-  <div style={{ margin: "2px 0 14px 0" } as React.CSSProperties}>
+  <div style={{ margin: "2px 0 12px 0" } as React.CSSProperties}>
     {items.map((item, i) => {
       const num = toArabicDigits(i + 1);
       const chip =
@@ -881,7 +881,7 @@ function RenderNode({ node }: { node: AstNode }) {
             border: `1.5px dashed ${palette.hairline}`,
             borderRadius: 12,
             padding: 16,
-            margin: "0 0 12px 0",
+            margin: "0 0 10px 0",
             fontSize: 12,
             color: palette.muted,
             textAlign: "center",
@@ -927,7 +927,15 @@ const Orb: React.FC<{ size: number; x: string; y: string; opacity?: number; ring
   />
 );
 
-function CoverSection({ ast, sectionsCount }: { ast: ChapterAST; sectionsCount: number }) {
+function CoverSection({
+  ast,
+  sectionsCount,
+  height = 946,
+}: {
+  ast: ChapterAST;
+  sectionsCount: number;
+  height?: number;
+}) {
   const { frontmatter } = ast;
   const pages = frontmatter.sources[0]?.pages ?? [];
   const pagesLabel = pages.length
@@ -939,7 +947,7 @@ function CoverSection({ ast, sectionsCount }: { ast: ChapterAST; sectionsCount: 
     <div style={{ breakAfter: "page" } as React.CSSProperties}>
       <div
         style={{
-          height: 946,
+          height,
           borderRadius: 22,
           background:
             "linear-gradient(150deg, #292524 0%, #7C2D12 52%, #C2410C 100%)",
@@ -1131,7 +1139,7 @@ function CoverSection({ ast, sectionsCount }: { ast: ChapterAST; sectionsCount: 
 // Document root + page chrome builders (exported for render options)
 // ---------------------------------------------------------------------------
 
-export function ChapterDoc({ ast }: { ast: ChapterAST }) {
+export function ChapterDoc({ ast, coverHeight }: { ast: ChapterAST; coverHeight?: number }) {
   const { frontmatter, sections } = ast;
   const isAr = frontmatter.language === "ar";
 
@@ -1145,7 +1153,7 @@ export function ChapterDoc({ ast }: { ast: ChapterAST }) {
         fontSize: 13.5,
       } as React.CSSProperties}
     >
-      <CoverSection ast={ast} sectionsCount={sections.length} />
+      <CoverSection ast={ast} sectionsCount={sections.length} height={coverHeight} />
 
       {/* Sections */}
       {sections.map((sec, idx) => (

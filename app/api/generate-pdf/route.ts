@@ -68,20 +68,43 @@ export async function POST(req: NextRequest) {
     try {
       const takumi: any = await import("takumi-pdf");
       const renderFn = takumi.render ?? takumi.default?.render;
+      const measureFn = takumi.measure ?? takumi.default?.measure;
       if (typeof renderFn !== "function") {
         throw new Error("takumi-pdf has no render() export");
       }
 
-      const element = React.createElement(ChapterDoc, { ast });
-      const header = React.createElement(PageHeaderBand, { ast });
+      // Page geometry (A4 = 595×1123 px @96dpi). No header band: the cover
+      // already carries the title, and a running head above a full-bleed
+      // cover looks wrong. The footer band is MEASURED first (testing-repo
+      // pattern) so its margin fits exactly and the cover can fill page 1.
+      const PAGE_H = 1123;
+      const TOP = 56;
+      const SIDE = 56;
       const footer = React.createElement(PageFooterBand, { ast });
+      let bottom = 48;
+      let coverHeight = 946;
+      if (typeof measureFn === "function") {
+        const m = await measureFn(footer, {
+          size: "a4",
+          fonts: loadFonts(),
+          fontFamilies: FONT_FAMILIES.map(([name]) => name),
+          css: baseCss,
+        });
+        bottom = Math.max(48, Math.ceil(m.height) + 20);
+        // cover fills page 1's content area exactly (3px guard vs rounding)
+        coverHeight = PAGE_H - TOP - bottom - 3;
+      }
+
+      const element = React.createElement(ChapterDoc, { ast, coverHeight });
 
       const t0 = Date.now();
       const pdfBytes: Uint8Array = await renderFn(element, {
         size: "a4",
-        margin: { top: "auto", bottom: "auto", left: 60, right: 60 },
-        header,
+        margin: { top: TOP, bottom, left: SIDE, right: SIDE },
         footer,
+        // paints the full page (margins included) — otherwise margins stay
+        // white while the content area is cream
+        backgroundColor: "#FFFCF8",
         fonts: loadFonts(),
         fontFamilies: FONT_FAMILIES.map(([name]) => name),
         css: baseCss,

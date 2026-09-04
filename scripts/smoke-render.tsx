@@ -9,9 +9,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import React from "react";
-import { render } from "takumi-pdf";
+import { render, measure } from "takumi-pdf";
 import { parseMarkdown } from "../lib/markdown-parser";
-import { ChapterDoc, PageHeaderBand, PageFooterBand, baseCss } from "../lib/takumi-renderer";
+import { ChapterDoc, PageFooterBand, baseCss } from "../lib/takumi-renderer";
 
 async function loadFonts() {
   const dir = path.resolve("fonts");
@@ -47,18 +47,27 @@ async function main() {
   console.log("parsed:", ast.sections.length, "sections,", ast.frontmatter.title);
 
   const fonts = await loadFonts();
-  const element = React.createElement(ChapterDoc, { ast });
-  const header = React.createElement(PageHeaderBand, { ast });
+  const fontFamilies = ["Noto Naskh Arabic", "Noto Sans Arabic", "Noto Sans", "JetBrains Mono"];
+
+  // Page geometry (A4 = 595×1123 px @96dpi): measure the footer band first,
+  // reserve its margin exactly, and let the cover fill page 1 (see route.ts).
+  const PAGE_H = 1123;
+  const TOP = 56;
   const footer = React.createElement(PageFooterBand, { ast });
+  const band = await measure(footer, { size: "a4", fonts, fontFamilies, css: baseCss });
+  const bottom = Math.max(48, Math.ceil(band.height) + 20);
+  const coverHeight = PAGE_H - TOP - bottom - 3;
+
+  const element = React.createElement(ChapterDoc, { ast, coverHeight });
 
   const t0 = Date.now();
   const pdf = await render(element, {
     size: "a4",
-    margin: { top: "auto", bottom: "auto", left: 60, right: 60 },
-    header,
+    margin: { top: TOP, bottom, left: 56, right: 56 },
     footer,
+    backgroundColor: "#FFFCF8",
     fonts,
-    fontFamilies: ["Noto Naskh Arabic", "Noto Sans Arabic", "Noto Sans", "JetBrains Mono"],
+    fontFamilies,
     css: baseCss,
     lang: "ar",
     outline: true,
