@@ -42,7 +42,7 @@ async function verify(pdfPath: string) {
 }
 
 async function main() {
-  const md = fs.readFileSync(path.resolve("content/chapter9-summary.md"), "utf8");
+  const md = fs.readFileSync(path.resolve("samples/software-engineering/chapter-09.md"), "utf8");
   const { ast } = parseMarkdown(md);
   console.log("parsed:", ast.sections.length, "sections,", ast.frontmatter.title);
 
