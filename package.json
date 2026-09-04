@@ -21,17 +21,19 @@
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "remark-parse": "^11.0.0",
-    "takumi-pdf": "^0.11.2",
+    "takumi-pdf": "^0.14.1",
     "unified": "^11.0.5",
     "zod": "^3.23.0"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "^1.0.8",
     "@types/katex": "^0.16.7",
     "@types/node": "^20.12.0",
     "@types/react": "^18.3.0",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.5.1",
     "tailwindcss": "^3.4.17",
+    "tsx": "^4.23.13",
     "typescript": "^5.5.0"
   }
 }
